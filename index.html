@@ -217,6 +217,34 @@
     syncViewportSize();
     updateFsUI();
 
+    // Mở khóa AudioContext ngay khi người chơi chạm lần đầu (bắt buộc cho iOS Safari & Chrome Mobile)
+    function unlockAudio() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!window.__cnAudioCtx) {
+          window.__cnAudioCtx = new AC();
+          window.__cnSfxBuffers = window.__cnSfxBuffers || {};
+          window.__cnSfxLoading = window.__cnSfxLoading || {};
+        }
+        const ctx = window.__cnAudioCtx;
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        // Tải trước các SFX thường dùng để bấm lần đầu kêu ngay không trễ
+        ["DiceSpin", "DiceStop", "StepWood-1", "KickHard-1", "CheerTrophy"].forEach(name => {
+          if (window.__cnSfxBuffers[name] || window.__cnSfxLoading[name]) return;
+          window.__cnSfxLoading[name] = true;
+          fetch("StreamingAssets/sfx/" + encodeURIComponent(name) + ".m4a")
+            .then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+            .then(arr => ctx.decodeAudioData(arr))
+            .then(buf => { window.__cnSfxBuffers[name] = buf; window.__cnSfxLoading[name] = false; })
+            .catch(() => { window.__cnSfxLoading[name] = false; });
+        });
+      } catch (e) {}
+    }
+    ["pointerdown", "touchend", "click"].forEach(ev => {
+      document.addEventListener(ev, unlockAudio, { passive: true, once: false });
+    });
+
     createUnityInstance(canvas, {
       dataUrl: "Build/unity_webgl_build.data.unityweb",
       frameworkUrl: "Build/unity_webgl_build.framework.js.unityweb",
