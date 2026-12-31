@@ -2,13 +2,109 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>Cờ cá ngựa</title>
   <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f4a4c; }
-    #unity-canvas { width: 100vw; height: 100vh; display: block; background: #0f4a4c; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #0f4a4c;
+      position: fixed;
+      inset: 0;
+      touch-action: manipulation;
+    }
+    #game-wrap {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0f4a4c;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #unity-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #0f4a4c;
+    }
+    /* Fake Fullscreen bằng CSS cho iOS Safari (khi không hỗ trợ Fullscreen API gốc) */
+    html.ios-fs, body.ios-fs {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      height: -webkit-fill-available !important;
+      overflow: hidden !important;
+      touch-action: none !important;
+      background: #0a3436 !important;
+    }
+    html.ios-fs #game-wrap {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      height: -webkit-fill-available !important;
+      z-index: 9998 !important;
+      padding: 0 !important;
+    }
+    #fs-btn {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 6px);
+      right: calc(env(safe-area-inset-right, 0px) + 8px);
+      z-index: 10001;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(245, 195, 68, 0.85);
+      background: rgba(10, 44, 46, 0.82);
+      color: #fff4dc;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s, background 0.15s;
+    }
+    #fs-btn:active { transform: scale(0.94); }
+    #fs-btn svg { width: 14px; height: 14px; fill: #f5c344; flex-shrink: 0; }
+    @media (orientation: landscape) and (min-width: 700px) {
+      #fs-btn { opacity: 0.72; }
+      #fs-btn:hover { opacity: 1; }
+    }
+    #ios-tip {
+      position: fixed;
+      left: 50%;
+      top: calc(env(safe-area-inset-top, 0px) + 46px);
+      transform: translateX(-50%);
+      z-index: 10002;
+      max-width: min(330px, 90vw);
+      padding: 9px 13px;
+      border-radius: 12px;
+      border: 1.5px solid #f5c344;
+      background: rgba(12, 36, 38, 0.94);
+      color: #fff4dc;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      display: none;
+    }
     #loading-overlay {
       position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+      z-index: 10000;
       background: radial-gradient(circle at 50% 42%, #2c8a80, #0f4a4c 62%, #0a3436);
       color: #fff4dc; font-family: system-ui, sans-serif; font-weight: 700;
     }
@@ -17,18 +113,110 @@
   </style>
 </head>
 <body>
-  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="game-wrap">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+  </div>
+
+  <button id="fs-btn" type="button" aria-label="Toàn màn hình">
+    <svg id="fs-icon" viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/></svg>
+    <span id="fs-label">Full</span>
+  </button>
+  <div id="ios-tip"></div>
+
   <div id="loading-overlay">
     <div style="font-size:1.5rem;">Cờ Cá Ngựa</div>
     <div class="bar-wrap"><div id="bar-fill" class="bar-fill"></div></div>
     <div id="load-pct" style="font-size:0.9rem;">Đang tải...</div>
   </div>
+
   <script src="Build/unity_webgl_build.loader.js"></script>
   <script>
+    const wrap = document.querySelector("#game-wrap");
     const canvas = document.querySelector("#unity-canvas");
     const overlay = document.querySelector("#loading-overlay");
     const bar = document.querySelector("#bar-fill");
     const pct = document.querySelector("#load-pct");
+    const fsBtn = document.querySelector("#fs-btn");
+    const fsIcon = document.querySelector("#fs-icon");
+    const fsLabel = document.querySelector("#fs-label");
+    const iosTip = document.querySelector("#ios-tip");
+
+    const ua = navigator.userAgent || "";
+    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    const canNativeFS = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+    let fakeFS = false;
+    let tipTimer = null;
+
+    function syncViewportSize() {
+      const vv = window.visualViewport;
+      const h = vv ? Math.round(vv.height) : window.innerHeight;
+      const w = vv ? Math.round(vv.width) : window.innerWidth;
+      wrap.style.width = w + "px";
+      wrap.style.height = h + "px";
+      if (vv && vv.offsetTop) wrap.style.top = Math.round(vv.offsetTop) + "px";
+      else wrap.style.top = "0px";
+      window.dispatchEvent(new Event("resize"));
+    }
+
+    function updateFsUI() {
+      const active = !!(document.fullscreenElement || document.webkitFullscreenElement || fakeFS);
+      fsLabel.textContent = active ? "Thu gọn" : "Full";
+      fsIcon.innerHTML = active
+        ? '<path d="M9 4v5H4V7h3V4h2zm6 0h2v3h3v2h-5V4zM4 15h5v5H7v-3H4v-2zm11 0h5v2h-3v3h-2v-5z"/>'
+        : '<path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/>';
+    }
+
+    function showIosTip(msg) {
+      iosTip.textContent = msg;
+      iosTip.style.display = "block";
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(() => { iosTip.style.display = "none"; }, 4200);
+    }
+
+    async function toggleFullscreen() {
+      if (canNativeFS && !isIOS) {
+        try {
+          if (document.fullscreenElement || document.webkitFullscreenElement) {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          } else {
+            const el = document.documentElement;
+            if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" });
+            else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+          }
+          setTimeout(syncViewportSize, 120);
+          updateFsUI();
+          return;
+        } catch (e) {
+          // Fallback sang fake fullscreen CSS nếu bị chặn
+        }
+      }
+      // Fake Fullscreen bằng CSS cho iOS Safari / trình duyệt không hỗ trợ Fullscreen API
+      fakeFS = !fakeFS;
+      document.documentElement.classList.toggle("ios-fs", fakeFS);
+      document.body.classList.toggle("ios-fs", fakeFS);
+      if (fakeFS) {
+        setTimeout(() => window.scrollTo(0, 1), 60);
+        if (isIOS && !isStandalone) {
+          showIosTip("Đã bật toàn màn hình CSS (iOS). Để ẩn hẳn thanh Safari: Chia sẻ → Thêm vào MH chính.");
+        }
+      }
+      setTimeout(syncViewportSize, 100);
+      updateFsUI();
+    }
+
+    fsBtn.addEventListener("click", toggleFullscreen);
+    document.addEventListener("fullscreenchange", () => { updateFsUI(); setTimeout(syncViewportSize, 120); });
+    document.addEventListener("webkitfullscreenchange", () => { updateFsUI(); setTimeout(syncViewportSize, 120); });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncViewportSize);
+      window.visualViewport.addEventListener("scroll", syncViewportSize);
+    }
+    window.addEventListener("orientationchange", () => setTimeout(syncViewportSize, 220));
+    syncViewportSize();
+    updateFsUI();
+
     createUnityInstance(canvas, {
       dataUrl: "Build/unity_webgl_build.data.unityweb",
       frameworkUrl: "Build/unity_webgl_build.framework.js.unityweb",
@@ -43,6 +231,7 @@
       pct.textContent = "Đang tải " + v + "%";
     }).then(() => {
       overlay.style.display = "none";
+      syncViewportSize();
     }).catch(err => {
       pct.textContent = "Lỗi tải game: " + err;
     });
