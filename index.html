@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Cờ cá ngựa</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f4a4c; }
+    #unity-canvas { width: 100vw; height: 100vh; display: block; background: #0f4a4c; }
+    #loading-overlay {
+      position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+      background: radial-gradient(circle at 50% 42%, #2c8a80, #0f4a4c 62%, #0a3436);
+      color: #fff4dc; font-family: system-ui, sans-serif; font-weight: 700;
+    }
+    .bar-wrap { width: 240px; height: 14px; background: rgba(0,0,0,0.35); border-radius: 999px; overflow: hidden; border: 2px solid #c98a4b; }
+    .bar-fill { width: 0%; height: 100%; background: #f5c344; transition: width 0.15s; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading-overlay">
+    <div style="font-size:1.5rem;">Cờ Cá Ngựa</div>
+    <div class="bar-wrap"><div id="bar-fill" class="bar-fill"></div></div>
+    <div id="load-pct" style="font-size:0.9rem;">Đang tải...</div>
+  </div>
+  <script src="Build/unity_webgl_build.loader.js"></script>
+  <script>
+    const canvas = document.querySelector("#unity-canvas");
+    const overlay = document.querySelector("#loading-overlay");
+    const bar = document.querySelector("#bar-fill");
+    const pct = document.querySelector("#load-pct");
+    createUnityInstance(canvas, {
+      dataUrl: "Build/unity_webgl_build.data.unityweb",
+      frameworkUrl: "Build/unity_webgl_build.framework.js.unityweb",
+      codeUrl: "Build/unity_webgl_build.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "Co Ca Ngua",
+      productName: "Cờ cá ngựa",
+      productVersion: "1.10.0"
+    }, p => {
+      const v = Math.round(p * 100);
+      bar.style.width = v + "%";
+      pct.textContent = "Đang tải " + v + "%";
+    }).then(() => {
+      overlay.style.display = "none";
+    }).catch(err => {
+      pct.textContent = "Lỗi tải game: " + err;
+    });
+  </script>
+</body>
+</html>
